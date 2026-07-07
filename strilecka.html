@@ -75,11 +75,12 @@
 <div id="wrap">
   <canvas id="game" width="480" height="640"></canvas>
   <div id="hud">
-    Skóre: <span id="score">0</span> &nbsp;&nbsp; Životy: <span id="lives">3</span>
+    Skóre: <span id="score">0</span> &nbsp;&nbsp; Životy: <span id="lives">3</span> &nbsp;&nbsp; Zbraň: <span id="weapon">proudy x1, rychlost x1</span>
   </div>
   <div id="overlay">
     <h1>VESMÍRNÁ STŘÍLEČKA</h1>
     <p>Šipky / A D = pohyb &nbsp;&nbsp; Mezerník = střelba</p>
+    <p>Nepřátelské lodě po zásahu někdy upustí upgrade zbraně</p>
     <p>Na mobilu: dotykem ovládej pohyb, tap = střelba</p>
     <button id="startBtn">Spustit hru</button>
   </div>
@@ -90,6 +91,7 @@ const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
 const scoreEl = document.getElementById('score');
 const livesEl = document.getElementById('lives');
+const weaponEl = document.getElementById('weapon');
 const overlay = document.getElementById('overlay');
 const startBtn = document.getElementById('startBtn');
 
@@ -98,6 +100,7 @@ const W = canvas.width, H = canvas.height;
 let keys = {};
 let bullets = [];
 let enemies = [];
+let powerups = [];
 let particles = [];
 let stars = [];
 let score = 0;
@@ -106,11 +109,21 @@ let running = false;
 let enemySpawnTimer = 0;
 let shootCooldown = 0;
 
+const ENEMY_TYPES = {
+  scout:   { size: 24, hp: 1, speedMin: 2.5, speedMax: 4.2, color: '#ff6644', dark: '#aa2200', dropChance: 0.2, points: 10 },
+  fighter: { size: 32, hp: 1, speedMin: 1.6, speedMax: 3.0, color: '#ff5566', dark: '#aa0022', dropChance: 0.3, points: 15 },
+  cruiser: { size: 48, hp: 3, speedMin: 0.9, speedMax: 1.6, color: '#cc55ff', dark: '#661188', dropChance: 0.6, points: 30 },
+};
+
 const player = {
   w: 36, h: 36,
   x: W/2 - 18,
   y: H - 60,
   speed: 5,
+  streams: 1,
+  maxStreams: 5,
+  fireCooldown: 12,
+  minFireCooldown: 4,
 };
 
 for (let i = 0; i < 80; i++) {
@@ -120,24 +133,50 @@ for (let i = 0; i < 80; i++) {
 function resetGame() {
   bullets = [];
   enemies = [];
+  powerups = [];
   particles = [];
   score = 0;
   lives = 3;
   player.x = W/2 - player.w/2;
+  player.streams = 1;
+  player.fireCooldown = 12;
   enemySpawnTimer = 0;
   shootCooldown = 0;
   scoreEl.textContent = score;
   livesEl.textContent = lives;
+  updateWeaponHud();
+}
+
+function updateWeaponHud() {
+  const rateLevel = Math.round((12 - player.fireCooldown) / 2) + 1;
+  weaponEl.textContent = `proudy x${player.streams}, rychlost x${rateLevel}`;
+}
+
+function pickEnemyType() {
+  const r = Math.random();
+  if (score > 80 && r < 0.2) return 'cruiser';
+  if (r < 0.55) return 'scout';
+  return 'fighter';
 }
 
 function spawnEnemy() {
-  const size = 26 + Math.random()*20;
+  const typeKey = pickEnemyType();
+  const t = ENEMY_TYPES[typeKey];
+  const size = t.size;
   enemies.push({
+    type: typeKey,
     x: Math.random() * (W - size),
     y: -size,
     w: size, h: size,
-    speed: 1.2 + Math.random()*2 + score*0.01,
+    speed: t.speedMin + Math.random()*(t.speedMax - t.speedMin) + score*0.005,
+    hp: t.hp,
+    maxHp: t.hp,
   });
+}
+
+function spawnPowerup(cx, cy) {
+  const type = Math.random() < 0.5 ? 'multishot' : 'rapidfire';
+  powerups.push({ x: cx - 11, y: cy - 11, w: 22, h: 22, speed: 2, type });
 }
 
 function spawnParticles(x, y, color) {
@@ -158,8 +197,14 @@ function rectsOverlap(a, b) {
 
 function shoot() {
   if (shootCooldown <= 0) {
-    bullets.push({ x: player.x + player.w/2 - 3, y: player.y - 10, w: 6, h: 14, speed: 9 });
-    shootCooldown = 12;
+    const spacing = 12;
+    const streams = player.streams;
+    const startOffset = -((streams - 1) * spacing) / 2;
+    for (let i = 0; i < streams; i++) {
+      const bx = player.x + player.w/2 - 3 + startOffset + i*spacing;
+      bullets.push({ x: bx, y: player.y - 10, w: 6, h: 14, speed: 9 });
+    }
+    shootCooldown = player.fireCooldown;
   }
 }
 
@@ -196,11 +241,19 @@ function update() {
     for (let j = bullets.length - 1; j >= 0; j--) {
       const b = bullets[j];
       if (rectsOverlap(e, b)) {
-        spawnParticles(e.x + e.w/2, e.y + e.h/2, '#ffaa33');
-        enemies.splice(i, 1);
         bullets.splice(j, 1);
-        score += 10;
-        scoreEl.textContent = score;
+        e.hp--;
+        spawnParticles(b.x, b.y, '#ffcc66');
+        if (e.hp <= 0) {
+          const t = ENEMY_TYPES[e.type];
+          spawnParticles(e.x + e.w/2, e.y + e.h/2, '#ffaa33');
+          if (Math.random() < t.dropChance) {
+            spawnPowerup(e.x + e.w/2, e.y + e.h/2);
+          }
+          enemies.splice(i, 1);
+          score += t.points;
+          scoreEl.textContent = score;
+        }
         break;
       }
     }
@@ -223,6 +276,26 @@ function update() {
         gameOver();
         return;
       }
+    }
+  }
+
+  // powerups
+  powerups.forEach(p => p.y += p.speed);
+  for (let i = powerups.length - 1; i >= 0; i--) {
+    const p = powerups[i];
+    if (p.y > H) {
+      powerups.splice(i, 1);
+      continue;
+    }
+    if (rectsOverlap(p, playerBox)) {
+      if (p.type === 'multishot') {
+        player.streams = Math.min(player.maxStreams, player.streams + 1);
+      } else {
+        player.fireCooldown = Math.max(player.minFireCooldown, player.fireCooldown - 2);
+      }
+      updateWeaponHud();
+      spawnParticles(p.x, p.y, p.type === 'multishot' ? '#55ffaa' : '#55aaff');
+      powerups.splice(i, 1);
     }
   }
 
@@ -250,6 +323,62 @@ function drawShip(x, y, w, h) {
   ctx.fill();
 }
 
+function drawEnemyShip(e) {
+  const t = ENEMY_TYPES[e.type];
+  const x = e.x, y = e.y, w = e.w, h = e.h;
+  const cx = x + w/2;
+
+  // engine glow
+  ctx.fillStyle = 'rgba(255,150,50,0.5)';
+  ctx.beginPath();
+  ctx.arc(cx, y + h*0.1, w*0.15, 0, Math.PI*2);
+  ctx.fill();
+
+  // hull (nose pointing down)
+  ctx.fillStyle = t.color;
+  ctx.beginPath();
+  ctx.moveTo(cx, y + h);
+  ctx.lineTo(x + w, y);
+  ctx.lineTo(cx, y + h*0.25);
+  ctx.lineTo(x, y);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = t.dark;
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  // cockpit
+  ctx.fillStyle = '#222';
+  ctx.beginPath();
+  ctx.arc(cx, y + h*0.45, w*0.12, 0, Math.PI*2);
+  ctx.fill();
+
+  // hp pips for tougher ships
+  if (e.maxHp > 1) {
+    for (let i = 0; i < e.maxHp; i++) {
+      ctx.fillStyle = i < e.hp ? '#ffee55' : 'rgba(255,255,255,0.25)';
+      ctx.fillRect(x + i*8, y - 8, 6, 4);
+    }
+  }
+}
+
+function drawPowerup(p) {
+  const cx = p.x + p.w/2, cy = p.y + p.h/2;
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.rotate(Math.PI/4);
+  ctx.fillStyle = p.type === 'multishot' ? '#55ffaa' : '#55aaff';
+  ctx.fillRect(-p.w/2, -p.h/2, p.w, p.h);
+  ctx.restore();
+  ctx.fillStyle = '#0a0a1a';
+  ctx.font = 'bold 14px Arial';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(p.type === 'multishot' ? 'M' : 'R', cx, cy + 1);
+  ctx.textAlign = 'start';
+  ctx.textBaseline = 'alphabetic';
+}
+
 function draw() {
   ctx.clearRect(0, 0, W, H);
 
@@ -271,15 +400,10 @@ function draw() {
   bullets.forEach(b => ctx.fillRect(b.x, b.y, b.w, b.h));
 
   // enemies
-  enemies.forEach(e => {
-    ctx.fillStyle = '#ff5566';
-    ctx.beginPath();
-    ctx.arc(e.x + e.w/2, e.y + e.h/2, e.w/2, 0, Math.PI*2);
-    ctx.fill();
-    ctx.strokeStyle = '#aa0022';
-    ctx.lineWidth = 2;
-    ctx.stroke();
-  });
+  enemies.forEach(drawEnemyShip);
+
+  // powerups
+  powerups.forEach(drawPowerup);
 
   // particles
   particles.forEach(p => {
