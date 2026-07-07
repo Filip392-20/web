@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="UTF-8">
+<title>Vlaková jízda</title>
+<style>
+  html, body {
+    margin: 0;
+    height: 100%;
+    background: #0e1a0e;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: Arial, Helvetica, sans-serif;
+    color: #fff;
+    overflow: hidden;
+  }
+  #wrap {
+    position: relative;
+  }
+  canvas {
+    background: linear-gradient(#87ceeb 0%, #b8e0f0 35%, #5a8a3a 35%, #4a7a2a 100%);
+    border: 2px solid #664422;
+    border-radius: 8px;
+    display: block;
+  }
+  #hud {
+    position: absolute;
+    top: 10px;
+    left: 15px;
+    font-size: 20px;
+    color: #222;
+    text-shadow: 0 0 4px #fff;
+    pointer-events: none;
+  }
+  #overlay {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: rgba(0,0,0,0.65);
+    text-align: center;
+  }
+  #overlay h1 {
+    font-size: 38px;
+    margin-bottom: 10px;
+    color: #ffcc33;
+    text-shadow: 0 0 10px #aa6600;
+  }
+  #overlay p {
+    font-size: 18px;
+    margin: 6px 0;
+    color: #ddd;
+  }
+  button {
+    margin-top: 20px;
+    padding: 10px 24px;
+    font-size: 18px;
+    background: #aa5522;
+    border: none;
+    border-radius: 6px;
+    color: #fff;
+    cursor: pointer;
+  }
+  button:hover {
+    background: #cc7733;
+  }
+  .hidden {
+    display: none !important;
+  }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <canvas id="game" width="480" height="640"></canvas>
+  <div id="hud">
+    Skóre: <span id="score">0</span> &nbsp;&nbsp; Životy: <span id="lives">3</span>
+  </div>
+  <div id="overlay">
+    <h1>VLAKOVÁ JÍZDA</h1>
+    <p>Šipky vlevo/vpravo nebo A D = přepni kolej</p>
+    <p>Vyhýbej se překážkám, sbírej mince</p>
+    <p>Na mobilu: klepni vlevo/vpravo od vlaku</p>
+    <button id="startBtn">Spustit hru</button>
+  </div>
+</div>
+
+<script>
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+const scoreEl = document.getElementById('score');
+const livesEl = document.getElementById('lives');
+const overlay = document.getElementById('overlay');
+const startBtn = document.getElementById('startBtn');
+
+const W = canvas.width, H = canvas.height;
+const LANES = 3;
+const laneW = 120;
+const trackAreaX = W/2 - (laneW*LANES)/2;
+function laneCenterX(lane) { return trackAreaX + laneW*lane + laneW/2; }
+
+let keys = {};
+let running = false;
+let score = 0;
+let lives = 3;
+let distance = 0;
+let speed = 5;
+let spawnTimer = 0;
+let particles = [];
+
+const player = {
+  lane: 1,
+  targetX: laneCenterX(1),
+  x: laneCenterX(1),
+  y: H - 120,
+  w: 46,
+  h: 74,
+};
+
+let obstacles = []; // {lane, y, type, w, h}
+let coins = []; // {lane, y}
+let sleeperOffset = 0;
+
+function resetGame() {
+  obstacles = [];
+  coins = [];
+  particles = [];
+  score = 0;
+  lives = 3;
+  distance = 0;
+  speed = 5;
+  spawnTimer = 0;
+  player.lane = 1;
+  player.x = laneCenterX(1);
+  player.targetX = player.x;
+  scoreEl.textContent = score;
+  livesEl.textContent = lives;
+}
+
+function spawnRow() {
+  // pick pattern: sometimes obstacle(s), sometimes coins
+  const roll = Math.random();
+  if (roll < 0.55) {
+    // 1-2 obstacles, leave at least one free lane
+    const blockedLanes = new Set();
+    const count = Math.random() < 0.7 ? 1 : 2;
+    while (blockedLanes.size < count) {
+      blockedLanes.add(Math.floor(Math.random()*LANES));
+    }
+    blockedLanes.forEach(lane => {
+      const type = Math.random() < 0.5 ? 'barrier' : 'train';
+      obstacles.push({ lane, y: -80, type, w: 70, h: type === 'train' ? 90 : 40 });
+    });
+  } else if (roll < 0.85) {
+    const lane = Math.floor(Math.random()*LANES);
+    for (let i = 0; i < 4; i++) {
+      coins.push({ lane, y: -60 - i*40 });
+    }
+  }
+}
+
+function rectsOverlap(a, b) {
+  return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+}
+
+function spawnParticles(x, y, color) {
+  for (let i = 0; i < 14; i++) {
+    particles.push({
+      x, y,
+      vx: (Math.random()-0.5)*6,
+      vy: (Math.random()-0.5)*6 - 2,
+      life: 28,
+      color,
+    });
+  }
+}
+
+function update() {
+  distance += speed;
+  speed = 5 + Math.min(6, distance/1800);
+
+  // player lane easing
+  player.targetX = laneCenterX(player.lane);
+  player.x += (player.targetX - player.x) * 0.25;
+
+  sleeperOffset = (sleeperOffset + speed) % 40;
+
+  // spawn
+  spawnTimer -= speed;
+  if (spawnTimer <= 0) {
+    spawnRow();
+    spawnTimer = 130 - Math.min(60, distance/40);
+  }
+
+  // move obstacles/coins
+  obstacles.forEach(o => o.y += speed);
+  coins.forEach(c => c.y += speed);
+  obstacles = obstacles.filter(o => o.y < H + 100);
+  coins = coins.filter(c => c.y < H + 60);
+
+  // collisions
+  const playerBox = { x: player.x - player.w/2, y: player.y - player.h/2, w: player.w, h: player.h };
+
+  for (let i = obstacles.length - 1; i >= 0; i--) {
+    const o = obstacles[i];
+    const ox = laneCenterX(o.lane) - o.w/2;
+    const box = { x: ox, y: o.y - o.h/2, w: o.w, h: o.h };
+    if (rectsOverlap(playerBox, box)) {
+      spawnParticles(player.x, player.y, '#ff4444');
+      obstacles.splice(i, 1);
+      lives--;
+      livesEl.textContent = lives;
+      if (lives <= 0) {
+        gameOver();
+        return;
+      }
+    }
+  }
+
+  for (let i = coins.length - 1; i >= 0; i--) {
+    const c = coins[i];
+    const cx = laneCenterX(c.lane);
+    const dx = cx - player.x, dy = c.y - player.y;
+    if (Math.abs(dx) < 40 && Math.abs(dy) < 45) {
+      spawnParticles(cx, c.y, '#ffdd33');
+      coins.splice(i, 1);
+      score += 5;
+      scoreEl.textContent = score;
+    }
+  }
+
+  // score for survival
+  if (Math.floor(distance) % 30 === 0) {
+    score += 1;
+    scoreEl.textContent = score;
+  }
+
+  particles.forEach(p => {
+    p.x += p.vx;
+    p.y += p.vy;
+    p.vy += 0.15;
+    p.life--;
+  });
+  particles = particles.filter(p => p.life > 0);
+}
+
+function drawTracks() {
+  ctx.fillStyle = '#8a6a3a';
+  for (let lane = 0; lane < LANES; lane++) {
+    const cx = laneCenterX(lane);
+    // sleepers
+    ctx.fillStyle = '#6b4a26';
+    for (let y = -40 + sleeperOffset; y < H; y += 40) {
+      ctx.fillRect(cx - 45, y, 90, 14);
+    }
+    // rails
+    ctx.fillStyle = '#c0c0c0';
+    ctx.fillRect(cx - 34, H*0.35, 5, H);
+    ctx.fillRect(cx + 29, H*0.35, 5, H);
+  }
+}
+
+function drawTrain(x, y, w, h) {
+  // shadow
+  ctx.fillStyle = 'rgba(0,0,0,0.25)';
+  ctx.beginPath();
+  ctx.ellipse(x, y + h/2 + 6, w/2, 8, 0, 0, Math.PI*2);
+  ctx.fill();
+
+  // body
+  ctx.fillStyle = '#2266cc';
+  roundRect(x - w/2, y - h/2, w, h, 10);
+  ctx.fill();
+
+  // cabin window
+  ctx.fillStyle = '#aee6ff';
+  roundRect(x - w/2 + 6, y - h/2 + 8, w - 12, h*0.32, 6);
+  ctx.fill();
+
+  // stripe
+  ctx.fillStyle = '#ffcc33';
+  ctx.fillRect(x - w/2, y + h*0.05, w, 8);
+
+  // wheels
+  ctx.fillStyle = '#222';
+  [y - h/2 + 10, y + h/2 - 10].forEach(wy => {
+    ctx.beginPath();
+    ctx.arc(x - w/2 + 4, wy, 6, 0, Math.PI*2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(x + w/2 - 4, wy, 6, 0, Math.PI*2);
+    ctx.fill();
+  });
+}
+
+function roundRect(x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+
+function drawObstacle(o) {
+  const cx = laneCenterX(o.lane);
+  if (o.type === 'train') {
+    drawTrain(cx, o.y, o.w, o.h);
+    // recolor oncoming train
+    ctx.fillStyle = 'rgba(200,40,40,0.35)';
+    roundRect(cx - o.w/2, o.y - o.h/2, o.w, o.h, 10);
+    ctx.fill();
+  } else {
+    // barrier
+    ctx.fillStyle = '#dd3333';
+    roundRect(cx - o.w/2, o.y - o.h/2, o.w, o.h, 6);
+    ctx.fill();
+    ctx.fillStyle = '#fff';
+    for (let i = -1; i <= 1; i++) {
+      ctx.save();
+      ctx.translate(cx + i*20, o.y);
+      ctx.rotate(Math.PI/4);
+      ctx.fillRect(-4, -o.h/2, 8, o.h);
+      ctx.restore();
+    }
+  }
+}
+
+function drawCoin(c) {
+  const cx = laneCenterX(c.lane);
+  ctx.fillStyle = '#ffdd33';
+  ctx.beginPath();
+  ctx.arc(cx, c.y, 12, 0, Math.PI*2);
+  ctx.fill();
+  ctx.strokeStyle = '#cc9900';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+}
+
+function draw() {
+  ctx.clearRect(0, 0, W, H);
+  // sky/grass background handled by CSS gradient, redraw over it since clearRect exposes canvas bg
+  drawTracks();
+
+  coins.forEach(drawCoin);
+  obstacles.forEach(drawObstacle);
+  drawTrain(player.x, player.y, player.w, player.h);
+
+  particles.forEach(p => {
+    ctx.globalAlpha = p.life / 28;
+    ctx.fillStyle = p.color;
+    ctx.fillRect(p.x, p.y, 4, 4);
+  });
+  ctx.globalAlpha = 1;
+}
+
+function loop() {
+  if (!running) return;
+  update();
+  if (!running) return;
+  draw();
+  requestAnimationFrame(loop);
+}
+
+function gameOver() {
+  running = false;
+  overlay.classList.remove('hidden');
+  overlay.innerHTML = `
+    <h1>KONEC JÍZDY</h1>
+    <p>Tvoje skóre: ${score}</p>
+    <button id="startBtn">Jet znovu</button>
+  `;
+  document.getElementById('startBtn').addEventListener('click', startGame);
+}
+
+function startGame() {
+  overlay.classList.add('hidden');
+  resetGame();
+  running = true;
+  requestAnimationFrame(loop);
+}
+
+startBtn.addEventListener('click', startGame);
+
+let lastMoveKey = 0;
+window.addEventListener('keydown', e => {
+  if (keys[e.key]) return;
+  keys[e.key] = true;
+  if (!running) return;
+  if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') {
+    if (player.lane > 0) player.lane--;
+  }
+  if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') {
+    if (player.lane < LANES - 1) player.lane++;
+  }
+});
+window.addEventListener('keyup', e => {
+  keys[e.key] = false;
+});
+
+canvas.addEventListener('touchstart', e => {
+  if (!running) return;
+  const rect = canvas.getBoundingClientRect();
+  const x = e.touches[0].clientX - rect.left;
+  if (x < player.x) {
+    if (player.lane > 0) player.lane--;
+  } else {
+    if (player.lane < LANES - 1) player.lane++;
+  }
+});
+
+draw();
+</script>
+</body>
+</html>

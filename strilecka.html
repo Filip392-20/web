@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="UTF-8">
+<title>Vesmírná střílečka</title>
+<style>
+  html, body {
+    margin: 0;
+    height: 100%;
+    background: #0a0a1a;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: Arial, Helvetica, sans-serif;
+    color: #fff;
+    overflow: hidden;
+  }
+  #wrap {
+    position: relative;
+  }
+  canvas {
+    background: radial-gradient(ellipse at center, #12122a 0%, #05050f 100%);
+    border: 2px solid #4444aa;
+    border-radius: 8px;
+    display: block;
+  }
+  #hud {
+    position: absolute;
+    top: 10px;
+    left: 15px;
+    font-size: 20px;
+    text-shadow: 0 0 6px #000;
+    pointer-events: none;
+  }
+  #overlay {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: rgba(0,0,0,0.6);
+    text-align: center;
+  }
+  #overlay h1 {
+    font-size: 42px;
+    margin-bottom: 10px;
+    color: #ff5555;
+    text-shadow: 0 0 10px #ff0000;
+  }
+  #overlay p {
+    font-size: 18px;
+    margin: 6px 0;
+    color: #ccc;
+  }
+  button {
+    margin-top: 20px;
+    padding: 10px 24px;
+    font-size: 18px;
+    background: #4444aa;
+    border: none;
+    border-radius: 6px;
+    color: #fff;
+    cursor: pointer;
+  }
+  button:hover {
+    background: #6666dd;
+  }
+  .hidden {
+    display: none !important;
+  }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <canvas id="game" width="480" height="640"></canvas>
+  <div id="hud">
+    Skóre: <span id="score">0</span> &nbsp;&nbsp; Životy: <span id="lives">3</span>
+  </div>
+  <div id="overlay">
+    <h1>VESMÍRNÁ STŘÍLEČKA</h1>
+    <p>Šipky / A D = pohyb &nbsp;&nbsp; Mezerník = střelba</p>
+    <p>Na mobilu: dotykem ovládej pohyb, tap = střelba</p>
+    <button id="startBtn">Spustit hru</button>
+  </div>
+</div>
+
+<script>
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+const scoreEl = document.getElementById('score');
+const livesEl = document.getElementById('lives');
+const overlay = document.getElementById('overlay');
+const startBtn = document.getElementById('startBtn');
+
+const W = canvas.width, H = canvas.height;
+
+let keys = {};
+let bullets = [];
+let enemies = [];
+let particles = [];
+let stars = [];
+let score = 0;
+let lives = 3;
+let running = false;
+let enemySpawnTimer = 0;
+let shootCooldown = 0;
+
+const player = {
+  w: 36, h: 36,
+  x: W/2 - 18,
+  y: H - 60,
+  speed: 5,
+};
+
+for (let i = 0; i < 80; i++) {
+  stars.push({ x: Math.random()*W, y: Math.random()*H, r: Math.random()*1.5+0.3, s: Math.random()*1.5+0.3 });
+}
+
+function resetGame() {
+  bullets = [];
+  enemies = [];
+  particles = [];
+  score = 0;
+  lives = 3;
+  player.x = W/2 - player.w/2;
+  enemySpawnTimer = 0;
+  shootCooldown = 0;
+  scoreEl.textContent = score;
+  livesEl.textContent = lives;
+}
+
+function spawnEnemy() {
+  const size = 26 + Math.random()*20;
+  enemies.push({
+    x: Math.random() * (W - size),
+    y: -size,
+    w: size, h: size,
+    speed: 1.2 + Math.random()*2 + score*0.01,
+  });
+}
+
+function spawnParticles(x, y, color) {
+  for (let i = 0; i < 12; i++) {
+    particles.push({
+      x, y,
+      vx: (Math.random()-0.5)*6,
+      vy: (Math.random()-0.5)*6,
+      life: 30,
+      color,
+    });
+  }
+}
+
+function rectsOverlap(a, b) {
+  return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+}
+
+function shoot() {
+  if (shootCooldown <= 0) {
+    bullets.push({ x: player.x + player.w/2 - 3, y: player.y - 10, w: 6, h: 14, speed: 9 });
+    shootCooldown = 12;
+  }
+}
+
+function update() {
+  // stars
+  stars.forEach(s => {
+    s.y += s.s;
+    if (s.y > H) { s.y = 0; s.x = Math.random()*W; }
+  });
+
+  // player movement
+  if ((keys['ArrowLeft'] || keys['a'] || keys['A']) && player.x > 0) player.x -= player.speed;
+  if ((keys['ArrowRight'] || keys['d'] || keys['D']) && player.x < W - player.w) player.x += player.speed;
+  if (keys[' ']) shoot();
+  if (shootCooldown > 0) shootCooldown--;
+
+  // bullets
+  bullets.forEach(b => b.y -= b.speed);
+  bullets = bullets.filter(b => b.y + b.h > 0);
+
+  // enemies spawn
+  enemySpawnTimer--;
+  if (enemySpawnTimer <= 0) {
+    spawnEnemy();
+    enemySpawnTimer = Math.max(20, 55 - Math.floor(score/5));
+  }
+
+  // enemies move
+  enemies.forEach(e => e.y += e.speed);
+
+  // collisions: bullets vs enemies
+  for (let i = enemies.length - 1; i >= 0; i--) {
+    const e = enemies[i];
+    for (let j = bullets.length - 1; j >= 0; j--) {
+      const b = bullets[j];
+      if (rectsOverlap(e, b)) {
+        spawnParticles(e.x + e.w/2, e.y + e.h/2, '#ffaa33');
+        enemies.splice(i, 1);
+        bullets.splice(j, 1);
+        score += 10;
+        scoreEl.textContent = score;
+        break;
+      }
+    }
+  }
+
+  // enemies vs player / offscreen
+  const playerBox = { x: player.x, y: player.y, w: player.w, h: player.h };
+  for (let i = enemies.length - 1; i >= 0; i--) {
+    const e = enemies[i];
+    if (e.y > H) {
+      enemies.splice(i, 1);
+      continue;
+    }
+    if (rectsOverlap(e, playerBox)) {
+      spawnParticles(player.x + player.w/2, player.y + player.h/2, '#ff4444');
+      enemies.splice(i, 1);
+      lives--;
+      livesEl.textContent = lives;
+      if (lives <= 0) {
+        gameOver();
+        return;
+      }
+    }
+  }
+
+  // particles
+  particles.forEach(p => {
+    p.x += p.vx;
+    p.y += p.vy;
+    p.life--;
+  });
+  particles = particles.filter(p => p.life > 0);
+}
+
+function drawShip(x, y, w, h) {
+  ctx.fillStyle = '#55ddff';
+  ctx.beginPath();
+  ctx.moveTo(x + w/2, y);
+  ctx.lineTo(x + w, y + h);
+  ctx.lineTo(x + w/2, y + h*0.75);
+  ctx.lineTo(x, y + h);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = '#ffff88';
+  ctx.beginPath();
+  ctx.arc(x + w/2, y + h*0.55, 4, 0, Math.PI*2);
+  ctx.fill();
+}
+
+function draw() {
+  ctx.clearRect(0, 0, W, H);
+
+  // stars
+  ctx.fillStyle = '#ffffff';
+  stars.forEach(s => {
+    ctx.globalAlpha = 0.6;
+    ctx.beginPath();
+    ctx.arc(s.x, s.y, s.r, 0, Math.PI*2);
+    ctx.fill();
+  });
+  ctx.globalAlpha = 1;
+
+  // player
+  drawShip(player.x, player.y, player.w, player.h);
+
+  // bullets
+  ctx.fillStyle = '#ffff55';
+  bullets.forEach(b => ctx.fillRect(b.x, b.y, b.w, b.h));
+
+  // enemies
+  enemies.forEach(e => {
+    ctx.fillStyle = '#ff5566';
+    ctx.beginPath();
+    ctx.arc(e.x + e.w/2, e.y + e.h/2, e.w/2, 0, Math.PI*2);
+    ctx.fill();
+    ctx.strokeStyle = '#aa0022';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  });
+
+  // particles
+  particles.forEach(p => {
+    ctx.globalAlpha = p.life / 30;
+    ctx.fillStyle = p.color;
+    ctx.fillRect(p.x, p.y, 3, 3);
+  });
+  ctx.globalAlpha = 1;
+}
+
+function loop() {
+  if (!running) return;
+  update();
+  if (!running) return;
+  draw();
+  requestAnimationFrame(loop);
+}
+
+function gameOver() {
+  running = false;
+  overlay.classList.remove('hidden');
+  overlay.innerHTML = `
+    <h1>KONEC HRY</h1>
+    <p>Tvoje skóre: ${score}</p>
+    <button id="startBtn">Hrát znovu</button>
+  `;
+  document.getElementById('startBtn').addEventListener('click', startGame);
+}
+
+function startGame() {
+  overlay.classList.add('hidden');
+  resetGame();
+  running = true;
+  requestAnimationFrame(loop);
+}
+
+startBtn.addEventListener('click', startGame);
+
+window.addEventListener('keydown', e => {
+  keys[e.key] = true;
+  if (e.key === ' ') e.preventDefault();
+});
+window.addEventListener('keyup', e => {
+  keys[e.key] = false;
+});
+
+// touch controls (mobile)
+let touchX = null;
+canvas.addEventListener('touchstart', e => {
+  touchX = e.touches[0].clientX;
+  shoot();
+});
+canvas.addEventListener('touchmove', e => {
+  const rect = canvas.getBoundingClientRect();
+  const x = e.touches[0].clientX - rect.left;
+  player.x = Math.min(Math.max(0, x - player.w/2), W - player.w);
+  e.preventDefault();
+}, { passive: false });
+
+draw();
+</script>
+</body>
+</html>
