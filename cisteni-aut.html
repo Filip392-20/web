@@ -1,0 +1,789 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Filip Havel | Čištění aut</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --blue-1: #0ea5e9;
+    --blue-2: #2563eb;
+    --blue-dark: #0b3a63;
+    --ink: #0f1b2b;
+    --muted: #5b6b7c;
+    --bg: #f5f9fc;
+    --card: #ffffff;
+    --radius: 18px;
+    --shadow: 0 10px 30px rgba(15, 60, 100, 0.08);
+    --shadow-hover: 0 18px 40px rgba(15, 60, 100, 0.14);
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    font-family: 'Inter', Arial, sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    line-height: 1.6;
+    overflow-x: hidden;
+  }
+  h1, h2, h3, .logo {
+    font-family: 'Poppins', 'Inter', Arial, sans-serif;
+  }
+  a { color: inherit; text-decoration: none; }
+  img { max-width: 100%; display: block; }
+  .container {
+    max-width: 1120px;
+    margin: 0 auto;
+    padding: 0 24px;
+  }
+
+  /* Header */
+  header {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 100;
+    backdrop-filter: blur(12px);
+    background: rgba(245, 249, 252, 0.75);
+    border-bottom: 1px solid rgba(15, 60, 100, 0.06);
+    transition: box-shadow 0.3s ease;
+  }
+  header.scrolled {
+    box-shadow: 0 4px 20px rgba(15, 60, 100, 0.08);
+  }
+  .nav {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 16px 24px;
+    max-width: 1120px;
+    margin: 0 auto;
+  }
+  .logo {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-weight: 700;
+    font-size: 19px;
+    color: var(--blue-dark);
+  }
+  .logo-mark {
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    background: linear-gradient(135deg, var(--blue-1), var(--blue-2));
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #fff;
+    font-size: 18px;
+    box-shadow: 0 6px 16px rgba(37, 99, 235, 0.35);
+  }
+  nav.links {
+    display: flex;
+    gap: 32px;
+    font-weight: 500;
+    font-size: 15px;
+    color: var(--muted);
+  }
+  nav.links a {
+    position: relative;
+    padding: 4px 0;
+    transition: color 0.2s ease;
+  }
+  nav.links a:hover {
+    color: var(--blue-2);
+  }
+  nav.links a::after {
+    content: '';
+    position: absolute;
+    left: 0; right: 0; bottom: -2px;
+    height: 2px;
+    background: linear-gradient(90deg, var(--blue-1), var(--blue-2));
+    transform: scaleX(0);
+    transform-origin: left;
+    transition: transform 0.25s ease;
+  }
+  nav.links a:hover::after { transform: scaleX(1); }
+  .call-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: linear-gradient(135deg, var(--blue-1), var(--blue-2));
+    color: #fff;
+    padding: 10px 20px;
+    border-radius: 999px;
+    font-weight: 600;
+    font-size: 14px;
+    box-shadow: 0 8px 20px rgba(37, 99, 235, 0.3);
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+    white-space: nowrap;
+  }
+  .call-btn:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 12px 26px rgba(37, 99, 235, 0.4);
+  }
+  .menu-toggle { display: none; }
+
+  /* Hero */
+  .hero {
+    position: relative;
+    padding: 170px 24px 120px;
+    overflow: hidden;
+    text-align: center;
+  }
+  .blob {
+    position: absolute;
+    border-radius: 50%;
+    filter: blur(60px);
+    opacity: 0.35;
+    z-index: 0;
+    animation: float 12s ease-in-out infinite;
+  }
+  .blob-1 {
+    width: 420px; height: 420px;
+    background: radial-gradient(circle, var(--blue-1), transparent 70%);
+    top: -160px; left: -120px;
+  }
+  .blob-2 {
+    width: 380px; height: 380px;
+    background: radial-gradient(circle, #7dd3fc, transparent 70%);
+    top: 40px; right: -140px;
+    animation-delay: 3s;
+  }
+  .blob-3 {
+    width: 300px; height: 300px;
+    background: radial-gradient(circle, var(--blue-2), transparent 70%);
+    bottom: -140px; left: 40%;
+    animation-delay: 6s;
+  }
+  @keyframes float {
+    0%, 100% { transform: translate(0, 0) scale(1); }
+    50% { transform: translate(20px, -30px) scale(1.06); }
+  }
+  .hero-content { position: relative; z-index: 1; max-width: 760px; margin: 0 auto; }
+  .eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: rgba(37, 99, 235, 0.08);
+    color: var(--blue-2);
+    font-weight: 600;
+    font-size: 13px;
+    letter-spacing: 0.04em;
+    padding: 8px 16px;
+    border-radius: 999px;
+    margin-bottom: 24px;
+    opacity: 0;
+    animation: fadeUp 0.7s ease forwards;
+  }
+  .hero h1 {
+    font-size: clamp(34px, 5.5vw, 58px);
+    font-weight: 800;
+    line-height: 1.12;
+    margin: 0 0 20px;
+    color: var(--ink);
+    opacity: 0;
+    animation: fadeUp 0.7s ease 0.1s forwards;
+  }
+  .hero h1 span {
+    background: linear-gradient(135deg, var(--blue-1), var(--blue-2));
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  .hero p {
+    font-size: 18px;
+    color: var(--muted);
+    max-width: 560px;
+    margin: 0 auto 36px;
+    opacity: 0;
+    animation: fadeUp 0.7s ease 0.2s forwards;
+  }
+  .hero-actions {
+    display: flex;
+    gap: 16px;
+    justify-content: center;
+    flex-wrap: wrap;
+    opacity: 0;
+    animation: fadeUp 0.7s ease 0.3s forwards;
+  }
+  .btn-primary {
+    background: linear-gradient(135deg, var(--blue-1), var(--blue-2));
+    color: #fff;
+    padding: 15px 30px;
+    border-radius: 999px;
+    font-weight: 600;
+    font-size: 15px;
+    box-shadow: 0 10px 26px rgba(37, 99, 235, 0.35);
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+  }
+  .btn-primary:hover { transform: translateY(-3px); box-shadow: 0 16px 34px rgba(37, 99, 235, 0.45); }
+  .btn-secondary {
+    background: #fff;
+    color: var(--blue-dark);
+    padding: 15px 30px;
+    border-radius: 999px;
+    font-weight: 600;
+    font-size: 15px;
+    border: 1px solid rgba(15, 60, 100, 0.12);
+    transition: transform 0.2s ease, border-color 0.2s ease;
+  }
+  .btn-secondary:hover { transform: translateY(-3px); border-color: var(--blue-1); }
+
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(18px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .stats {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    justify-content: center;
+    gap: 56px;
+    flex-wrap: wrap;
+    margin-top: 64px;
+  }
+  .stat { text-align: center; }
+  .stat b {
+    display: block;
+    font-size: 30px;
+    font-weight: 800;
+    color: var(--blue-dark);
+  }
+  .stat span { font-size: 13px; color: var(--muted); }
+
+  /* Section shared */
+  section { padding: 96px 0; }
+  .section-head {
+    text-align: center;
+    max-width: 600px;
+    margin: 0 auto 56px;
+  }
+  .section-head .eyebrow { margin-bottom: 16px; }
+  .section-head h2 {
+    font-size: clamp(28px, 4vw, 38px);
+    font-weight: 800;
+    margin: 0 0 14px;
+  }
+  .section-head p { color: var(--muted); font-size: 16px; margin: 0; }
+
+  .reveal {
+    opacity: 0;
+    transform: translateY(28px);
+    transition: opacity 0.7s ease, transform 0.7s ease;
+  }
+  .reveal.visible {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  /* Services */
+  .services-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 26px;
+  }
+  .service-card {
+    background: var(--card);
+    border-radius: var(--radius);
+    padding: 32px 28px;
+    box-shadow: var(--shadow);
+    transition: transform 0.3s ease, box-shadow 0.3s ease;
+  }
+  .service-card:hover {
+    transform: translateY(-8px);
+    box-shadow: var(--shadow-hover);
+  }
+  .service-icon {
+    width: 54px; height: 54px;
+    border-radius: 14px;
+    background: linear-gradient(135deg, rgba(14,165,233,0.15), rgba(37,99,235,0.15));
+    display: flex; align-items: center; justify-content: center;
+    margin-bottom: 20px;
+    color: var(--blue-2);
+  }
+  .service-card h3 {
+    font-size: 19px;
+    margin: 0 0 10px;
+  }
+  .service-card p {
+    color: var(--muted);
+    font-size: 14.5px;
+    margin: 0;
+  }
+
+  /* Process */
+  .process {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 24px;
+  }
+  .process-step {
+    position: relative;
+    padding: 28px 22px;
+    background: var(--card);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+  }
+  .process-step .num {
+    width: 40px; height: 40px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, var(--blue-1), var(--blue-2));
+    color: #fff;
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 700;
+    margin-bottom: 16px;
+  }
+  .process-step h3 { font-size: 16px; margin: 0 0 8px; }
+  .process-step p { color: var(--muted); font-size: 14px; margin: 0; }
+
+  /* About */
+  .about {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 60px;
+    align-items: center;
+  }
+  .about-visual {
+    position: relative;
+    height: 380px;
+    border-radius: 24px;
+    background: linear-gradient(135deg, var(--blue-1), var(--blue-dark));
+    overflow: hidden;
+    box-shadow: var(--shadow-hover);
+  }
+  .about-visual::before, .about-visual::after {
+    content: '';
+    position: absolute;
+    border-radius: 50%;
+    background: rgba(255,255,255,0.12);
+  }
+  .about-visual::before { width: 220px; height: 220px; top: -60px; right: -60px; }
+  .about-visual::after { width: 160px; height: 160px; bottom: -50px; left: -40px; }
+  .about-badge {
+    position: absolute;
+    bottom: 24px; left: 24px; right: 24px;
+    background: rgba(255,255,255,0.15);
+    backdrop-filter: blur(8px);
+    border-radius: 16px;
+    padding: 18px 20px;
+    color: #fff;
+  }
+  .about-badge b { display: block; font-size: 22px; }
+  .about-badge span { font-size: 13px; opacity: 0.85; }
+  .about h2 { font-size: clamp(26px, 3.6vw, 34px); font-weight: 800; margin: 0 0 18px; }
+  .about p { color: var(--muted); margin: 0 0 18px; }
+  .about-list { list-style: none; padding: 0; margin: 0 0 28px; display: grid; gap: 12px; }
+  .about-list li {
+    display: flex; align-items: center; gap: 10px;
+    font-size: 15px;
+    font-weight: 500;
+    color: var(--ink);
+  }
+  .check {
+    width: 22px; height: 22px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, var(--blue-1), var(--blue-2));
+    color: #fff;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 12px;
+    flex-shrink: 0;
+  }
+
+  /* Pricing */
+  .pricing-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 26px;
+  }
+  .price-card {
+    background: var(--card);
+    border-radius: var(--radius);
+    padding: 36px 30px;
+    box-shadow: var(--shadow);
+    transition: transform 0.3s ease, box-shadow 0.3s ease;
+    display: flex;
+    flex-direction: column;
+  }
+  .price-card:hover { transform: translateY(-8px); box-shadow: var(--shadow-hover); }
+  .price-card.featured {
+    background: linear-gradient(160deg, var(--blue-dark), var(--blue-2));
+    color: #fff;
+    transform: scale(1.04);
+  }
+  .price-card.featured:hover { transform: scale(1.04) translateY(-8px); }
+  .price-card .tag {
+    align-self: flex-start;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    background: rgba(37,99,235,0.12);
+    color: var(--blue-2);
+    padding: 5px 12px;
+    border-radius: 999px;
+    margin-bottom: 18px;
+  }
+  .price-card.featured .tag {
+    background: rgba(255,255,255,0.18);
+    color: #fff;
+  }
+  .price-card h3 { font-size: 20px; margin: 0 0 6px; }
+  .price-card .price { font-size: 36px; font-weight: 800; margin: 6px 0 20px; }
+  .price-card .price span { font-size: 14px; font-weight: 500; opacity: 0.7; }
+  .price-card ul { list-style: none; padding: 0; margin: 0 0 28px; display: grid; gap: 12px; flex: 1; }
+  .price-card ul li {
+    font-size: 14.5px;
+    display: flex; align-items: flex-start; gap: 10px;
+  }
+  .price-card:not(.featured) ul li { color: var(--muted); }
+  .price-card .dot {
+    width: 6px; height: 6px; border-radius: 50%;
+    background: var(--blue-2);
+    margin-top: 7px;
+    flex-shrink: 0;
+  }
+  .price-card.featured .dot { background: #fff; }
+  .price-card .btn-primary, .price-card .btn-secondary { text-align: center; }
+  .price-card.featured .btn-secondary {
+    background: #fff;
+    color: var(--blue-dark);
+    border: none;
+  }
+
+  /* Contact */
+  .contact-wrap {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 40px;
+    background: linear-gradient(160deg, var(--blue-dark), var(--blue-2));
+    border-radius: 28px;
+    padding: 56px;
+    color: #fff;
+    box-shadow: var(--shadow-hover);
+    position: relative;
+    overflow: hidden;
+  }
+  .contact-wrap::before {
+    content: '';
+    position: absolute;
+    width: 320px; height: 320px;
+    background: rgba(255,255,255,0.08);
+    border-radius: 50%;
+    top: -140px; right: -100px;
+  }
+  .contact-info h2 { font-size: 30px; font-weight: 800; margin: 0 0 14px; }
+  .contact-info p { color: rgba(255,255,255,0.8); margin: 0 0 30px; max-width: 380px; }
+  .contact-item {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin-bottom: 18px;
+    position: relative;
+    z-index: 1;
+  }
+  .contact-item .ico {
+    width: 44px; height: 44px;
+    border-radius: 12px;
+    background: rgba(255,255,255,0.14);
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0;
+  }
+  .contact-item b { display: block; font-size: 15px; }
+  .contact-item span { font-size: 13px; color: rgba(255,255,255,0.7); }
+  .contact-card {
+    background: rgba(255,255,255,0.1);
+    backdrop-filter: blur(10px);
+    border-radius: 20px;
+    padding: 34px;
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 18px;
+  }
+  .contact-card .call-btn {
+    justify-content: center;
+    background: #fff;
+    color: var(--blue-dark);
+    box-shadow: none;
+    font-size: 17px;
+    padding: 16px;
+  }
+  .contact-card .call-btn:hover { transform: translateY(-2px); box-shadow: 0 10px 24px rgba(0,0,0,0.2); }
+  .contact-card .hours {
+    display: grid;
+    gap: 8px;
+    font-size: 14px;
+    color: rgba(255,255,255,0.85);
+  }
+  .contact-card .hours div { display: flex; justify-content: space-between; }
+
+  /* Footer */
+  footer {
+    text-align: center;
+    padding: 36px 24px;
+    color: var(--muted);
+    font-size: 13.5px;
+  }
+
+  /* Mobile */
+  @media (max-width: 860px) {
+    nav.links { display: none; }
+    .about { grid-template-columns: 1fr; }
+    .services-grid, .process, .pricing-grid { grid-template-columns: 1fr; }
+    .price-card.featured { transform: none; }
+    .price-card.featured:hover { transform: translateY(-8px); }
+    .contact-wrap { grid-template-columns: 1fr; padding: 36px 24px; }
+    .stats { gap: 32px; }
+  }
+</style>
+</head>
+<body>
+
+<header id="header">
+  <div class="nav">
+    <div class="logo">
+      <div class="logo-mark">FH</div>
+      Filip Havel <span style="font-weight:400;color:var(--muted)">| Čištění aut</span>
+    </div>
+    <nav class="links">
+      <a href="#sluzby">Služby</a>
+      <a href="#proces">Postup</a>
+      <a href="#o-mne">O mně</a>
+      <a href="#cenik">Ceník</a>
+      <a href="#kontakt">Kontakt</a>
+    </nav>
+    <a class="call-btn" href="tel:+420777533156">
+      📞 777 533 156
+    </a>
+  </div>
+</header>
+
+<section class="hero">
+  <div class="blob blob-1"></div>
+  <div class="blob blob-2"></div>
+  <div class="blob blob-3"></div>
+  <div class="hero-content">
+    <div class="eyebrow">✨ Ruční čištění s péčí o detail</div>
+    <h1>Vaše auto <span>jako nové</span><br>bez zbytečného stresu</h1>
+    <p>Jmenuji se Filip Havel a starám se o to, aby vaše auto zářilo — uvnitř i venku. Poctivá ruční práce, individuální přístup a domluva na míru.</p>
+    <div class="hero-actions">
+      <a class="btn-primary" href="tel:+420777533156">Zavolat 777 533 156</a>
+      <a class="btn-secondary" href="#cenik">Zobrazit ceník</a>
+    </div>
+  </div>
+  <div class="stats">
+    <div class="stat"><b>100%</b><span>ruční práce</span></div>
+    <div class="stat"><b>Bažantnice</b><span>kde mě najdete</span></div>
+    <div class="stat"><b>&lt; 24h</b><span>odezva na poptávku</span></div>
+  </div>
+</section>
+
+<section id="sluzby">
+  <div class="container">
+    <div class="section-head reveal">
+      <div class="eyebrow">Co pro vás udělám</div>
+      <h2>Služby čištění aut</h2>
+      <p>Od rychlého osvěžení po kompletní detailing — vyberte si, co vaše auto právě potřebuje.</p>
+    </div>
+    <div class="services-grid">
+      <div class="service-card reveal">
+        <div class="service-icon">🚗</div>
+        <h3>Mytí exteriéru</h3>
+        <p>Šetrné ruční mytí karoserie, kol a plastů bez rizika poškrábání laku.</p>
+      </div>
+      <div class="service-card reveal">
+        <div class="service-icon">🧼</div>
+        <h3>Čištění interiéru</h3>
+        <p>Vysátí, čištění čalounění, plastů a palubní desky do posledního koutu.</p>
+      </div>
+      <div class="service-card reveal">
+        <div class="service-icon">✨</div>
+        <h3>Leštění laku</h3>
+        <p>Odstranění drobných škrábanců a obnovení lesku karoserie.</p>
+      </div>
+      <div class="service-card reveal">
+        <div class="service-icon">🛡️</div>
+        <h3>Ochranný vosk</h3>
+        <p>Nanesení voskové ochrany pro dlouhotrvající lesk a odpuzování vody.</p>
+      </div>
+      <div class="service-card reveal">
+        <div class="service-icon">🪑</div>
+        <h3>Čištění sedaček</h3>
+        <p>Hloubkové čištění látkových i kožených sedaček včetně dezinfekce.</p>
+      </div>
+      <div class="service-card reveal">
+        <div class="service-icon">🌬️</div>
+        <h3>Ozonizace</h3>
+        <p>Odstranění nepříjemných pachů a osvěžení vzduchu v celém interiéru.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="proces" style="background:#eef5fb;">
+  <div class="container">
+    <div class="section-head reveal">
+      <div class="eyebrow">Jak to probíhá</div>
+      <h2>Jednoduchý postup od A do Z</h2>
+    </div>
+    <div class="process">
+      <div class="process-step reveal">
+        <div class="num">1</div>
+        <h3>Zavoláte / napíšete</h3>
+        <p>Domluvíme si termín a rozsah čištění podle vašich potřeb.</p>
+      </div>
+      <div class="process-step reveal">
+        <div class="num">2</div>
+        <h3>Předání auta</h3>
+        <p>Sejdeme se v Bažantnici nebo se domluvíme na jiném místě.</p>
+      </div>
+      <div class="process-step reveal">
+        <div class="num">3</div>
+        <h3>Ruční čištění</h3>
+        <p>S péčí o detail projdu exteriér i interiér vašeho vozu.</p>
+      </div>
+      <div class="process-step reveal">
+        <div class="num">4</div>
+        <h3>Předání výsledku</h3>
+        <p>Auto jako nové — zkontrolujeme výsledek společně.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="o-mne">
+  <div class="container">
+    <div class="about">
+      <div class="about-visual reveal">
+        <div class="about-badge">
+          <b>Filip Havel</b>
+          <span>Čištění aut s důrazem na detail</span>
+        </div>
+      </div>
+      <div class="reveal">
+        <h2>Proč si vybrat právě mě</h2>
+        <p>Ke každému autu přistupuji individuálně a s trpělivostí — žádný spěch, žádné zkratky. Cílem je, abyste si z auta znovu užívali každou jízdu.</p>
+        <ul class="about-list">
+          <li><span class="check">✓</span> Poctivá ruční práce, žádné kartáčové myčky</li>
+          <li><span class="check">✓</span> Šetrné produkty vhodné i na citlivé povrchy</li>
+          <li><span class="check">✓</span> Flexibilní domluva termínu i místa</li>
+          <li><span class="check">✓</span> Osobní přístup a jasná komunikace</li>
+        </ul>
+        <a class="btn-primary" href="tel:+420777533156">Domluvit termín</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="cenik" style="background:#eef5fb;">
+  <div class="container">
+    <div class="section-head reveal">
+      <div class="eyebrow">Ceník</div>
+      <h2>Vyberte si balíček</h2>
+      <p>Orientační ceny — finální cena se odvíjí od velikosti a stavu vozu, přesnou nabídku ráda domluvím po telefonu.</p>
+    </div>
+    <div class="pricing-grid">
+      <div class="price-card reveal">
+        <span class="tag">ZÁKLAD</span>
+        <h3>Rychlé osvěžení</h3>
+        <div class="price">od 490 Kč</div>
+        <ul>
+          <li><span class="dot"></span>Mytí exteriéru</li>
+          <li><span class="dot"></span>Vysátí interiéru</li>
+          <li><span class="dot"></span>Umytí oken</li>
+        </ul>
+        <a class="btn-secondary" href="tel:+420777533156">Objednat</a>
+      </div>
+      <div class="price-card featured reveal">
+        <span class="tag">NEJOBLÍBENĚJŠÍ</span>
+        <h3>Kompletní čištění</h3>
+        <div class="price">od 990 Kč</div>
+        <ul>
+          <li><span class="dot"></span>Vše ze Základu</li>
+          <li><span class="dot"></span>Čištění čalounění a plastů</li>
+          <li><span class="dot"></span>Ochranný vosk</li>
+          <li><span class="dot"></span>Ozonizace interiéru</li>
+        </ul>
+        <a class="btn-secondary" href="tel:+420777533156">Objednat</a>
+      </div>
+      <div class="price-card reveal">
+        <span class="tag">PREMIUM</span>
+        <h3>Detailing</h3>
+        <div class="price">od 1690 Kč</div>
+        <ul>
+          <li><span class="dot"></span>Vše z Kompletního čištění</li>
+          <li><span class="dot"></span>Leštění laku</li>
+          <li><span class="dot"></span>Hloubkové čištění kůže</li>
+          <li><span class="dot"></span>Individuální domluva</li>
+        </ul>
+        <a class="btn-secondary" href="tel:+420777533156">Objednat</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="kontakt">
+  <div class="container">
+    <div class="contact-wrap reveal">
+      <div class="contact-info">
+        <h2>Domluvme si termín</h2>
+        <p>Napište nebo zavolejte — ozvu se co nejdříve a domluvíme detaily čištění vašeho auta.</p>
+        <div class="contact-item">
+          <div class="ico">📞</div>
+          <div><b>777 533 156</b><span>Zavolejte kdykoliv</span></div>
+        </div>
+        <div class="contact-item">
+          <div class="ico">📍</div>
+          <div><b>Bažantnice</b><span>Adresa provozovny</span></div>
+        </div>
+        <div class="contact-item">
+          <div class="ico">👤</div>
+          <div><b>Filip Havel</b><span>Majitel a jediný pár rukou na vašem autě</span></div>
+        </div>
+      </div>
+      <div class="contact-card">
+        <a class="call-btn" href="tel:+420777533156">📞 Zavolat 777 533 156</a>
+        <div class="hours">
+          <div><span>Pondělí – Pátek</span><span>8:00 – 18:00</span></div>
+          <div><span>Sobota</span><span>9:00 – 14:00</span></div>
+          <div><span>Neděle</span><span>Po domluvě</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<footer>
+  © <span id="year"></span> Filip Havel — Čištění aut, Bažantnice
+</footer>
+
+<script>
+  document.getElementById('year').textContent = new Date().getFullYear();
+
+  const header = document.getElementById('header');
+  window.addEventListener('scroll', () => {
+    header.classList.toggle('scrolled', window.scrollY > 10);
+  });
+
+  const revealEls = document.querySelectorAll('.reveal');
+  const observer = new IntersectionObserver((entries) => {
+    entries.forEach(entry => {
+      if (entry.isIntersecting) {
+        entry.target.classList.add('visible');
+        observer.unobserve(entry.target);
+      }
+    });
+  }, { threshold: 0.15 });
+  revealEls.forEach(el => observer.observe(el));
+</script>
+</body>
+</html>
